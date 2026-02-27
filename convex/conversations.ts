@@ -39,3 +39,34 @@ export const getConversation = query({
     return await ctx.db.get(args.conversationId);
   },
 });
+export const getUserConversations = query({
+  args: {
+    userId: v.id("users"),
+  },
+
+  handler: async (ctx, args) => {
+    // get conversations where user is member
+    const conversations = await ctx.db
+      .query("conversations")
+      .collect();
+
+    // filter conversations containing this user
+    const userConversations = conversations.filter((c) =>
+      c.members.includes(args.userId)
+    );
+
+    // attach last message + members info
+    return await Promise.all(
+      userConversations.map(async (conv) => {
+        const members = await Promise.all(
+          conv.members.map((id) => ctx.db.get(id))
+        );
+
+        return {
+          ...conv,
+          members,
+        };
+      })
+    );
+  },
+});
